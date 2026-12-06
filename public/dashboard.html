@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>لوحة التحكم</title>
+    <style>
+        body { font-family: Arial; background: #f0f2f5; margin: 0; }
+        .header { background: #667eea; color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; }
+        .logout-btn { background: #e74c3c; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
+        .container { padding: 30px; max-width: 800px; margin: auto; }
+        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        input, select { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        button.btn-submit { width: 100%; padding: 10px; background: #27ae60; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; }
+        .balance-box { background: #fff3cd; padding: 15px; border-radius: 8px; text-align: center; margin-bottom: 15px; border: 1px solid #ffeeba;}
+        .charge-btn { background: #3498db; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; margin-top: 10px;}
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+        th { background: #f4f4f4; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h2>📊 لوحة التحكم</h2>
+        <button class="logout-btn" onclick="logout()">تسجيل الخروج</button>
+    </div>
+    <div class="container">
+        <div class="card">
+            <h3>مرحباً <span id="username">...</span> 👋</h3>
+            <div class="balance-box">
+                <h4>💰 رصيدك الحالي: <span id="balance">0</span> $</h4>
+                <button class="charge-btn" onclick="chargeBalance()">شحن 50$ (تجريبي)</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>➕ طلب جديد</h3>
+            <form id="orderForm">
+                <select id="service" required>
+                    <option value="">اختر الخدمة</option>
+                    <option value="فك قفل سامسونج">فك قفل سامسونج - 10$</option>
+                    <option value="فك قفل آيفون">فك قفل آيفون - 15$</option>
+                    <option value="استعلام IMEI">استعلام IMEI - 2$</option>
+                </select>
+                <input type="text" id="imei" placeholder="أدخل رقم IMEI (15 رقم)" required>
+                <button type="submit" class="btn-submit">إرسال الطلب</button>
+            </form>
+            <div id="msg" style="text-align: center; font-weight: bold; margin-top: 10px;"></div>
+        </div>
+
+        <div class="card">
+            <h3>📦 طلباتي</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>الخدمة</th>
+                        <th>IMEI</th>
+                        <th>الحالة</th>
+                    </tr>
+                </thead>
+                <tbody id="ordersBody">
+                    <tr><td colspan="3">لا توجد طلبات حتى الآن</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        async function checkAuth() {
+            const res = await fetch('/api/me');
+            const data = await res.json();
+            if (!data.loggedIn) {
+                window.location.href = '/login.html';
+            } else {
+                document.getElementById('username').textContent = data.user.username;
+                loadBalance();
+                loadOrders();
+            }
+        }
+
+        async function loadBalance() {
+            const res = await fetch('/api/balance');
+            const data = await res.json();
+            if (data.success) document.getElementById('balance').textContent = data.balance;
+        }
+
+        async function chargeBalance() {
+            const res = await fetch('/api/charge', { method: 'POST' });
+            const data = await res.json();
+            if (data.success) {
+                document.getElementById('balance').textContent = data.balance;
+                alert(data.message);
+            }
+        }
+
+        async function loadOrders() {
+            const res = await fetch('/api/orders');
+            const data = await res.json();
+            const tbody = document.getElementById('ordersBody');
+            tbody.innerHTML = '';
+
+            if (data.success && data.orders.length > 0) {
+                data.orders.forEach(order => {
+                    tbody.innerHTML += `<tr><td>${order.service}</td><td>${order.imei}</td><td>${order.status}</td></tr>`;
+                });
+            } else {
+                tbody.innerHTML = '<tr><td colspan="3">لا توجد طلبات حتى الآن</td></tr>';
+            }
+        }
+
+        document.getElementById('orderForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const msg = document.getElementById('msg');
+            msg.style.color = 'black';
+            msg.textContent = 'جاري إرسال الطلب...';
+
+            try {
+                const res = await fetch('/api/orders', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        service: document.getElementById('service').value,
+                        imei: document.getElementById('imei').value
+                    })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    msg.style.color = 'green';
+                    msg.textContent = '✅ ' + data.message;
+                    document.getElementById('orderForm').reset();
+                    loadOrders();
+                    loadBalance();
+                } else {
+                    msg.style.color = 'red';
+                    msg.textContent = '❌ ' + data.message;
+                }
+            } catch (err) {
+                msg.style.color = 'red';
+                msg.textContent = '❌ حدث خطأ في الاتصال';
+            }
+        });
+
+        async function logout() {
+            await fetch('/api/logout', { method: 'POST' });
+            window.location.href = '/login.html';
+        }
+
+        checkAuth();
+    </script>
+</body>
+</html>

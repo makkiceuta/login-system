@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>إنشاء حساب</title>
+    <style>
+        body { font-family: Arial; background: #667eea; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .box { background: white; padding: 40px; border-radius: 10px; width: 300px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+        h2 { text-align: center; }
+        input { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        button { width: 100%; padding: 10px; background: #27ae60; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; }
+        button:hover { background: #219150; }
+        #msg { text-align: center; margin-top: 10px; font-weight: bold; font-size: 14px; }
+        .link { text-align: center; margin-top: 15px; font-size: 14px; }
+        .link a { color: #667eea; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h2>📝 إنشاء حساب جديد</h2>
+        <form id="registerForm">
+            <input type="text" id="username" placeholder="اسم المستخدم" required>
+            <input type="password" id="password" placeholder="كلمة المرور" required>
+            <button type="submit">تسجيل</button>
+        </form>
+        <div id="msg"></div>
+        <div class="link">لديك حساب بالفعل؟ <a href="/login.html">سجل الدخول</a></div>
+    </div>
+
+    <script>
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const msg = document.getElementById('msg');
+            msg.style.color = 'black';
+            msg.textContent = 'جاري إنشاء الحساب...';
+
+            try {
+                const res = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: document.getElementById('username').value,
+                        password: document.getElementById('password').value
+                    })
+                });
+
+                const data = await res.json();
+                
+                if (data.success) {
+                    msg.style.color = 'green';
+                    msg.textContent = '✅ ' + data.message;
+                    setTimeout(() => window.location.href = '/login.html', 1500);
+                } else {
+                    msg.style.color = 'red';
+                    msg.textContent = '❌ ' + data.message;
+                }
+            } catch (err) {
+                msg.style.color = 'red';
+                msg.textContent = '❌ حدث خطأ في الاتصال بالسيرفر';
+            }
+        });
+    </script>
+</body>
+</html>
