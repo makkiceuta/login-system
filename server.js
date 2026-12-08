@@ -6,10 +6,12 @@ const path = require('path');
 
 const app = express();
 
+// إعدادات السيرفر
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(express.static('public'));
 
+// إعدادات الجلسة
 app.use(session({
     secret: 'my-secret-key-123',
     resave: false,
@@ -17,7 +19,7 @@ app.use(session({
     cookie: { maxAge: 1000 * 60 * 60 }
 }));
 
-// 1. تصميم المستخدم (مع إضافة الرصيد) والطلب
+// 1. تصميم المستخدم والطلب
 const userSchema = new mongoose.Schema({
     username: { type: String, required: true, unique: true },
     password: { type: String, required: true },
@@ -98,10 +100,9 @@ app.post('/api/charge', async (req, res) => {
     }
 });
 
-// 4. مسارات الطلبات (مع خصم الرصيد)
+// 4. مسارات الطلبات
 app.post('/api/orders', async (req, res) => {
     if (!req.session.user) return res.status(401).json({ success: false, message: 'يجب تسجيل الدخول أولاً' });
-
     try {
         const { service, imei } = req.body;
         if (!service || !imei) return res.status(400).json({ success: false, message: 'الرجاء إدخال جميع البيانات' });
@@ -148,12 +149,19 @@ app.get('/dashboard', (req, res) => {
 
 app.get('/', (req, res) => res.redirect('/login.html'));
 
-// 6. الاتصال بقاعدة البيانات
-const mongoURI = "mongodb+srv://makkimousswi87_db_user:e0uhmffUZou2xqFz@cluster0.207c0fr.mongodb.net/?retryWrites=true&w=majority";
+// 6. الاتصال بقاعدة البيانات (المتغير من Vercel)
+const mongoURI = process.env.MONGO_URI || "mongodb+srv://makkimousswi87_db_user:e0uhmffUZou2xqFz@cluster0.207c0fr.mongodb.net/?retryWrites=true&w=majority";
 
 mongoose.connect(mongoURI)
     .then(() => {
         console.log('✅ تم الاتصال بقاعدة البيانات بنجاح!');
-        app.listen(3000, () => console.log('✅ السيرفر يعمل على http://localhost:3000'));
     })
     .catch((err) => console.error('❌ فشل الاتصال:', err.message));
+
+// التعديل الأهم: تشغيل السيرفر محلياً، وتصدير التطبيق لـ Vercel
+if (process.env.NODE_ENV !== 'production') {
+    const PORT = process.env.PORT || 3000;
+    app.listen(PORT, () => console.log(`✅ السيرفر يعمل على المنفذ ${PORT}`));
+}
+
+module.exports = app;
